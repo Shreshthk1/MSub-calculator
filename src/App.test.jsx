@@ -107,9 +107,11 @@ describe('calculateLease', () => {
   it('shows total savings when the 36-month total is less than the laptop price', () => {
     render(<App />)
 
+    const laptopPriceInput = screen.getByRole('spinbutton', { name: /device price/i })
+    // $1,500 PC: 1500 - 200 KTT + 169.99 admin = 1469.99 < 1500
+    fireEvent.change(laptopPriceInput, { target: { value: '1500' } })
     expect(screen.getByText(/savings vs\. buying outright/i)).toBeInTheDocument()
 
-    const laptopPriceInput = screen.getByRole('spinbutton', { name: /device price/i })
     fireEvent.change(laptopPriceInput, { target: { value: '300' } })
 
     expect(screen.queryByText(/savings vs\. buying outright/i)).not.toBeInTheDocument()
