@@ -23,13 +23,18 @@ export const KTT_TABLES = {
   'console-nintendo': [[1100, 250], [800, 200], [500, 150]],
 }
 
-// Fairstone admin fee by MSUB term length (updated Dec 2026).
-export const ADMIN_FEES = { 36: 169.99, 12: 79.49, 6: 30.99, 3: 7.99 }
-export const TERM_OPTIONS = [36, 12, 6, 3]
-export const ADMIN_FEE = ADMIN_FEES[36]
+// MSUB is always a 36-month lease.
+export const MSUB_TERM = 36
+export const ADMIN_FEE = 169.99
 
-export function getAdminFee(termMonths) {
-  return ADMIN_FEES[Math.round(toNumber(termMonths))] ?? ADMIN_FEE
+// Regular Fairstone financing: admin fee by term (updated Dec 2026).
+// 18-month fee not published yet; null means the associate enters it.
+export const FINANCE_FEES = { 3: 7.99, 6: 30.99, 12: 79.49, 18: null }
+export const FINANCE_TERMS = [3, 6, 12, 18]
+
+export function getFinanceFee(termMonths) {
+  const fee = FINANCE_FEES[Math.round(toNumber(termMonths))]
+  return fee ?? null
 }
 
 export function getKttAmount(price, deviceType) {
@@ -83,6 +88,32 @@ export function calculateLease({
     totalLeaseCost,
     totalWithTax,
     protectionMonthly,
+    termMonths: months,
+  }
+}
+
+// Regular financing: no KTT. Price (+ BBPPD if added) and admin fee spread evenly over the term.
+export function calculateFinance({ price, termMonths, adminFee, protectionPlan = 'none', protectionCost = 0 }) {
+  const purchase = toNumber(price)
+  const months = Math.max(1, Math.round(toNumber(termMonths) || 12))
+  const fee = toNumber(adminFee)
+  const protection = protectionPlan === 'bbppd' ? toNumber(protectionCost) : 0
+  const financedAmount = purchase + protection
+  const monthlyPrincipal = financedAmount / months
+  const adminFeeMonthly = fee / months
+  const monthlySubtotal = monthlyPrincipal + adminFeeMonthly
+  const taxAmount = monthlySubtotal * 0.05
+  const monthlyPayment = monthlySubtotal + taxAmount
+  const totalCost = financedAmount + fee
+  return {
+    financedAmount,
+    monthlyPrincipal,
+    adminFeeMonthly,
+    monthlySubtotal,
+    taxAmount,
+    monthlyPayment,
+    totalCost,
+    totalWithTax: totalCost * 1.05,
     termMonths: months,
   }
 }
