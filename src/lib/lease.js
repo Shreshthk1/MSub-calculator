@@ -28,8 +28,7 @@ export const MSUB_TERM = 36
 export const ADMIN_FEE = 169.99
 
 // Regular Fairstone financing: admin fee by term (updated Dec 2026).
-// 18-month fee not published yet; null means the associate enters it.
-export const FINANCE_FEES = { 3: 7.99, 6: 30.99, 12: 79.49, 18: null }
+export const FINANCE_FEES = { 3: 7.99, 6: 30.99, 12: 79.49, 18: 150 }
 export const FINANCE_TERMS = [3, 6, 12, 18]
 
 export function getFinanceFee(termMonths) {

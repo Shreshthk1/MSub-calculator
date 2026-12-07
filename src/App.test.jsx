@@ -94,7 +94,7 @@ describe('calculateLease', () => {
     expect(getFinanceFee(3)).toBe(7.99)
     expect(getFinanceFee(6)).toBe(30.99)
     expect(getFinanceFee(12)).toBe(79.49)
-    expect(getFinanceFee(18)).toBeNull()
+    expect(getFinanceFee(18)).toBe(150)
   })
 
   it('finances the full price with no KTT', () => {
