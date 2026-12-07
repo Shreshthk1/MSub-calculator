@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ADMIN_FEE, KTT_TABLES, calculateLease } from './lib/lease'
+import { ADMIN_FEE, KTT_TABLES, TERM_OPTIONS, calculateLease, getAdminFee } from './lib/lease'
 
 const currency = new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -140,7 +140,7 @@ function KttInfo({ onClose }) {
         <h3 className="text-lg font-semibold">Important KTT Amount Details</h3>
         <p className="mt-2 text-sm text-slate-400">
           KTT is applied based on the price band and device type. Devices below the lowest band are not eligible.
-          Admin fee is $129.99 ($0 for members).
+          Admin fee depends on term: 36 mo $169.99, 12 mo $79.49, 6 mo $30.99, 3 mo $7.99 ($0 for members).
         </p>
         <p className="mt-2 text-sm text-amber-300">
           Use the system price: a discretionary discount or market reaction by an associate does not move the KTT
@@ -220,7 +220,7 @@ function App() {
                 </button>
               </div>
               <p className="mt-4 text-lg text-slate-300">
-                This view follows the Msub model: the KTT is removed from the device price, the remaining amount is spread over 36 months, and the admin fee is the only finance charge. Warranty coverage is shown as a monthly equivalent even when it is paid in full upfront.
+                This view follows the Msub model: the KTT is removed from the device price, the remaining amount is spread over the selected term, and the admin fee is the only finance charge. Warranty coverage is shown as a monthly equivalent even when it is paid in full upfront.
               </p>
             </div>
             <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-5 py-4 text-cyan-100">
@@ -235,7 +235,7 @@ function App() {
           <section className="order-2 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
             <h2 className="text-2xl font-semibold">Lease breakdown</h2>
             <p className="mt-2 text-slate-400">
-              The monthly lease is based on the device price minus the KTT, spread evenly across 36 months. The admin fee is the only extra cost, and the warranty is shown as a monthly equivalent when selected. The displayed monthly payment includes 5% tax.
+              The monthly lease is based on the device price minus the KTT, spread evenly across the selected term. The admin fee is the only extra cost, and the warranty is shown as a monthly equivalent when selected. The displayed monthly payment includes 5% tax.
             </p>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -261,7 +261,7 @@ function App() {
                   <span>{currency.format(lease.monthlyLease)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Admin fee spread over 36 months</span>
+                  <span>Admin fee spread over {lease.termMonths} months</span>
                   <span>{currency.format(lease.adminFeeMonthly)}</span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -279,8 +279,8 @@ function App() {
                 <div className="flex items-center justify-between border-t border-slate-800 pt-3 text-base font-semibold text-white">
                   <span>
                     {form.protectionPlan === 'bbpplus'
-                      ? 'Total cost over 36 months (BBP+ first year only)'
-                      : 'Total cost over 36 months'}
+                      ? `Total cost over ${lease.termMonths} months (BBP+ first year only)`
+                      : `Total cost over ${lease.termMonths} months`}
                   </span>
                   <span>{currency.format(lease.totalWithTax)}</span>
                 </div>
@@ -339,6 +339,23 @@ function App() {
                     <option value="console-sony">Sony PlayStation</option>
                     <option value="console-nintendo">Nintendo Switch</option>
                   </optgroup>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-slate-300">Term</span>
+                <select
+                  aria-label="Term"
+                  value={form.termMonths}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, termMonths: Number(e.target.value), adminFee: getAdminFee(e.target.value) }))
+                  }
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
+                >
+                  {TERM_OPTIONS.map((months) => (
+                    <option key={months} value={months}>
+                      {months} months ({currency.format(getAdminFee(months))} admin fee)
+                    </option>
+                  ))}
                 </select>
               </label>
               {/* KTT percentage removed — KTT is determined from device type and price */}
