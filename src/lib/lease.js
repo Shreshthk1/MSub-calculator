@@ -23,7 +23,14 @@ export const KTT_TABLES = {
   'console-nintendo': [[1100, 250], [800, 200], [500, 150]],
 }
 
-export const ADMIN_FEE = 129.99
+// Fairstone admin fee by MSUB term length (updated Dec 2026).
+export const ADMIN_FEES = { 36: 169.99, 12: 79.49, 6: 30.99, 3: 7.99 }
+export const TERM_OPTIONS = [36, 12, 6, 3]
+export const ADMIN_FEE = ADMIN_FEES[36]
+
+export function getAdminFee(termMonths) {
+  return ADMIN_FEES[Math.round(toNumber(termMonths))] ?? ADMIN_FEE
+}
 
 export function getKttAmount(price, deviceType) {
   const p = toNumber(price)

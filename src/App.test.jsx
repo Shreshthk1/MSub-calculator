@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
-import { calculateLease, getKttAmount } from './lib/lease'
+import { calculateLease, getAdminFee, getKttAmount } from './lib/lease'
 
 describe('calculateLease', () => {
   it('uses the entered protection cost for BBP+ while showing it as a first-year charge', () => {
@@ -89,12 +89,29 @@ describe('calculateLease', () => {
     expect(getKttAmount(1300, 'console-nintendo')).toBe(250)
   })
 
+  it('uses the updated Fairstone admin fee for each term', () => {
+    expect(getAdminFee(36)).toBe(169.99)
+    expect(getAdminFee(12)).toBe(79.49)
+    expect(getAdminFee(6)).toBe(30.99)
+    expect(getAdminFee(3)).toBe(7.99)
+  })
+
+  it('switches the admin fee when the term changes', () => {
+    const { unmount } = render(<App />)
+    expect(screen.getByRole('spinbutton', { name: /admin fee/i })).toHaveValue(169.99)
+    fireEvent.change(screen.getByRole('combobox', { name: /term/i }), { target: { value: '12' } })
+    expect(screen.getByRole('spinbutton', { name: /admin fee/i })).toHaveValue(79.49)
+    unmount()
+  })
+
   it('shows total savings when the 36-month total is less than the laptop price', () => {
     render(<App />)
 
+    const laptopPriceInput = screen.getByRole('spinbutton', { name: /device price/i })
+    // $1,500 PC: 1500 - 200 KTT + 169.99 admin = 1469.99 < 1500
+    fireEvent.change(laptopPriceInput, { target: { value: '1500' } })
     expect(screen.getByText(/savings vs\. buying outright/i)).toBeInTheDocument()
 
-    const laptopPriceInput = screen.getByRole('spinbutton', { name: /device price/i })
     fireEvent.change(laptopPriceInput, { target: { value: '300' } })
 
     expect(screen.queryByText(/savings vs\. buying outright/i)).not.toBeInTheDocument()
