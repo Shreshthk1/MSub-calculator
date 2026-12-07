@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
-import { calculateLease, getAdminFee, getKttAmount } from './lib/lease'
+import { ADMIN_FEE, calculateFinance, calculateLease, getFinanceFee, getKttAmount } from './lib/lease'
 
 describe('calculateLease', () => {
   it('uses the entered protection cost for BBP+ while showing it as a first-year charge', () => {
@@ -89,18 +89,28 @@ describe('calculateLease', () => {
     expect(getKttAmount(1300, 'console-nintendo')).toBe(250)
   })
 
-  it('uses the updated Fairstone admin fee for each term', () => {
-    expect(getAdminFee(36)).toBe(169.99)
-    expect(getAdminFee(12)).toBe(79.49)
-    expect(getAdminFee(6)).toBe(30.99)
-    expect(getAdminFee(3)).toBe(7.99)
+  it('uses $169.99 for MSUB and term-based fees for regular finance', () => {
+    expect(ADMIN_FEE).toBe(169.99)
+    expect(getFinanceFee(3)).toBe(7.99)
+    expect(getFinanceFee(6)).toBe(30.99)
+    expect(getFinanceFee(12)).toBe(79.49)
+    expect(getFinanceFee(18)).toBe(150)
   })
 
-  it('switches the admin fee when the term changes', () => {
+  it('finances the full price with no KTT', () => {
+    const r = calculateFinance({ price: 1200, termMonths: 12, adminFee: 79.49 })
+    expect(r.monthlyPrincipal).toBeCloseTo(100, 5)
+    expect(r.monthlyPayment).toBeCloseTo((100 + 79.49 / 12) * 1.05, 5)
+    expect(r.totalWithTax).toBeCloseTo(1279.49 * 1.05, 5)
+  })
+
+  it('switches between MSUB and Finance tabs', () => {
     const { unmount } = render(<App />)
-    expect(screen.getByRole('spinbutton', { name: /admin fee/i })).toHaveValue(169.99)
-    fireEvent.change(screen.getByRole('combobox', { name: /term/i }), { target: { value: '12' } })
+    expect(screen.queryByRole('combobox', { name: /term/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Finance' }))
     expect(screen.getByRole('spinbutton', { name: /admin fee/i })).toHaveValue(79.49)
+    fireEvent.change(screen.getByRole('combobox', { name: /term/i }), { target: { value: '6' } })
+    expect(screen.getByRole('spinbutton', { name: /admin fee/i })).toHaveValue(30.99)
     unmount()
   })
 

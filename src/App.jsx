@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react'
-import { ADMIN_FEE, KTT_TABLES, TERM_OPTIONS, calculateLease, getAdminFee } from './lib/lease'
+import {
+  ADMIN_FEE,
+  FINANCE_TERMS,
+  KTT_TABLES,
+  MSUB_TERM,
+  calculateFinance,
+  calculateLease,
+  getFinanceFee,
+} from './lib/lease'
 
 const currency = new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -60,7 +68,7 @@ const KTT_SECTIONS = [
     ],
   },
   {
-    title: 'Mobile (36 months)',
+    title: 'Mobile',
     columns: [
       { key: 'mobile-apple', label: 'Apple' },
       { key: 'mobile-samsung', label: 'Samsung' },
@@ -68,14 +76,14 @@ const KTT_SECTIONS = [
     ],
   },
   {
-    title: 'Smart Watch (36 months)',
+    title: 'Smart Watch',
     columns: [
       { key: 'watch-apple', label: 'Apple' },
       { key: 'watch-samsung', label: 'Samsung' },
     ],
   },
   {
-    title: 'Gaming Consoles (36 months)',
+    title: 'Gaming Consoles',
     columns: [
       { key: 'console-microsoft', label: 'Microsoft' },
       { key: 'console-sony', label: 'Sony' },
@@ -140,7 +148,7 @@ function KttInfo({ onClose }) {
         <h3 className="text-lg font-semibold">Important KTT Amount Details</h3>
         <p className="mt-2 text-sm text-slate-400">
           KTT is applied based on the price band and device type. Devices below the lowest band are not eligible.
-          Admin fee depends on term: 36 mo $169.99, 12 mo $79.49, 6 mo $30.99, 3 mo $7.99 ($0 for members).
+          MSUB admin fee is $169.99 ($0 for members).
         </p>
         <p className="mt-2 text-sm text-amber-300">
           Use the system price: a discretionary discount or market reaction by an associate does not move the KTT
@@ -157,11 +165,10 @@ function KttInfo({ onClose }) {
   )
 }
 
-function App() {
+function MsubCalculator() {
   const [form, setForm] = useState({
     laptopPrice: 1299,
     deviceType: 'pc',
-    termMonths: 36,
     adminFee: ADMIN_FEE,
     isMember: false,
     protectionPlan: 'none',
@@ -187,7 +194,7 @@ function App() {
       calculateLease({
         laptopPrice: Number(form.laptopPrice),
         deviceType: form.deviceType,
-        termMonths: Number(form.termMonths),
+        termMonths: MSUB_TERM,
         adminFee: Number(form.adminFee),
         isMember: form.isMember,
         protectionPlan: form.protectionPlan,
@@ -196,6 +203,298 @@ function App() {
     [form],
   )
 
+  return (
+    <main className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="order-2 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
+        <h2 className="text-2xl font-semibold">Lease breakdown</h2>
+        <p className="mt-2 text-slate-400">
+          The monthly lease is based on the device price minus the KTT, spread evenly across 36 months. The admin fee is the only extra cost, and the warranty is shown as a monthly equivalent when selected. The displayed monthly payment includes 5% tax.
+        </p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <MetricCard title="Device price" value={currency.format(Number(form.laptopPrice) || 0)} />
+          <MetricCard title="KTT amount" value={currency.format(lease.kttAmount)} />
+          <MetricCard title="Price after KTT" value={currency.format(lease.financedAmount)} />
+          <MetricCard title="Monthly lease" value={currency.format(lease.monthlyLease)} accent="text-cyan-300" />
+          <MetricCard title="Admin fee monthly" value={currency.format(lease.adminFeeMonthly)} />
+        </div>
+
+        <div className="mt-6 rounded-3xl border border-slate-800 bg-slate-950/80 p-6">
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">
+              Monthly payment (includes 5% tax)
+            </span>
+            <span className="text-4xl font-semibold text-cyan-300">
+              {currency.format(lease.monthlyPayment)}
+            </span>
+          </div>
+          <div className="mt-6 space-y-3 text-sm text-slate-300">
+            <div className="flex items-center justify-between">
+              <span>Lease amount</span>
+              <span>{currency.format(lease.monthlyLease)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Admin fee spread over 36 months</span>
+              <span>{currency.format(lease.adminFeeMonthly)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>
+                {form.protectionPlan === 'bbpplus'
+                  ? 'BBP+ '
+                  : 'Protection plan monthly equivalent'}
+              </span>
+              <span>{currency.format(lease.protectionMonthly)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Tax (5%)</span>
+              <span>{currency.format(lease.taxAmount)}</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-800 pt-3 text-base font-semibold text-white">
+              <span>
+                {form.protectionPlan === 'bbpplus'
+                  ? 'Total cost over 36 months (BBP+ first year only)'
+                  : 'Total cost over 36 months'}
+              </span>
+              <span>{currency.format(lease.totalWithTax)}</span>
+            </div>
+            {lease.totalWithTax < Number(form.laptopPrice) * 1.05 ? (
+              <div className="flex items-center justify-between text-sm text-emerald-300">
+                <span>Savings vs. buying outright</span>
+                <span>{currency.format(Number(form.laptopPrice) * 1.05 - lease.totalWithTax)}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="order-1 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
+        <h2 className="text-2xl font-semibold">Adjust your terms</h2>
+        <div className="mt-6 grid gap-4">
+          <InputField
+            label="Device price (system price)"
+            value={form.laptopPrice}
+            onChange={handleChange('laptopPrice')}
+            min="0"
+            step="100"
+            suffix="CAD"
+          />
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-300">Device type</span>
+            <select
+              value={form.deviceType}
+              onChange={(e) => setForm((p) => ({ ...p, deviceType: e.target.value }))}
+              className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
+            >
+              <optgroup label="Laptop">
+                <option value="pc">PC Laptop</option>
+                <option value="mac">Apple MacBook</option>
+              </optgroup>
+              <optgroup label="Desktop">
+                <option value="desktop-pc">PC Desktop</option>
+                <option value="desktop-apple">Apple Desktop</option>
+              </optgroup>
+              <optgroup label="Tablet">
+                <option value="tablet-surface">Microsoft Surface</option>
+                <option value="tablet-samsung">Samsung Galaxy Tab</option>
+                <option value="tablet-ipad">Apple iPad</option>
+              </optgroup>
+              <optgroup label="Mobile">
+                <option value="mobile-apple">Apple iPhone</option>
+                <option value="mobile-samsung">Samsung phone</option>
+                <option value="mobile-google">Google Pixel</option>
+              </optgroup>
+              <optgroup label="Smart Watch">
+                <option value="watch-apple">Apple Watch</option>
+                <option value="watch-samsung">Samsung watch</option>
+              </optgroup>
+              <optgroup label="Gaming Console">
+                <option value="console-microsoft">Microsoft Xbox</option>
+                <option value="console-sony">Sony PlayStation</option>
+                <option value="console-nintendo">Nintendo Switch</option>
+              </optgroup>
+            </select>
+          </label>
+          {/* KTT percentage removed — KTT is determined from device type and price */}
+          <InputField
+            label="Admin fee"
+            value={form.adminFee}
+            onChange={handleChange('adminFee')}
+            min="0"
+            step="1"
+            suffix="CAD"
+          />
+
+          <label className="flex items-center gap-3 rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              checked={form.isMember}
+              onChange={(event) => setForm((previous) => ({ ...previous, isMember: event.target.checked }))}
+              className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-cyan-400"
+            />
+            Member? Waives the admin fee.
+          </label>
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-300">Protection plan</span>
+            <select
+              value={form.protectionPlan}
+              onChange={handlePlanChange}
+              className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
+            >
+              <option value="none">No protection</option>
+              <option value="bbpplus">BBP+</option>
+              <option value="bbppd">BBPPD</option>
+            </select>
+          </label>
+
+          {form.protectionPlan !== 'none' ? (
+            <InputField
+              label={form.protectionPlan === 'bbppd' ? 'Full Protection cost' : 'Monthly protection cost'}
+              value={form.protectionCost}
+              onChange={handleChange('protectionCost')}
+              min="0"
+              step="1"
+              suffix="CAD"
+            />
+          ) : null}
+        </div>
+
+        <p className="mt-6 text-sm leading-6 text-slate-400">
+          BBP+ and BBPPD are shown as monthly equivalents for clarity. They are still billed as full-term coverage, but this view helps customers understand the monthly impact.
+        </p>
+      </section>
+    </main>
+  )
+}
+
+function FinanceCalculator() {
+  const [form, setForm] = useState({
+    price: 1299,
+    termMonths: 12,
+    adminFee: getFinanceFee(12),
+    protectionPlan: 'none',
+    protectionCost: 0,
+  })
+
+  const handleChange = (key) => (event) => {
+    setForm((previous) => ({ ...previous, [key]: event.target.value }))
+  }
+
+  const feeKnown = form.adminFee !== null && form.adminFee !== ''
+
+  const result = useMemo(
+    () =>
+      calculateFinance({
+        price: Number(form.price),
+        termMonths: Number(form.termMonths),
+        adminFee: Number(form.adminFee) || 0,
+        protectionPlan: form.protectionPlan,
+        protectionCost: Number(form.protectionCost),
+      }),
+    [form],
+  )
+
+  return (
+    <main className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="order-2 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
+        <h2 className="text-2xl font-semibold">Finance breakdown</h2>
+        <p className="mt-2 text-slate-400">
+          Regular Fairstone financing: no KTT. The full price is spread evenly over the term and the admin fee is the
+          only finance charge. The displayed monthly payment includes 5% tax.
+        </p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <MetricCard title="Amount financed" value={currency.format(result.financedAmount)} />
+          <MetricCard title="Term" value={`${result.termMonths} months`} />
+          <MetricCard title="Monthly principal" value={currency.format(result.monthlyPrincipal)} accent="text-cyan-300" />
+          <MetricCard title="Admin fee monthly" value={currency.format(result.adminFeeMonthly)} />
+        </div>
+
+        <div className="mt-6 rounded-3xl border border-slate-800 bg-slate-950/80 p-6">
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">
+              Monthly payment (includes 5% tax)
+            </span>
+            <span className="text-4xl font-semibold text-cyan-300">{currency.format(result.monthlyPayment)}</span>
+          </div>
+          <div className="mt-6 space-y-3 text-sm text-slate-300">
+            <div className="flex items-center justify-between">
+              <span>Principal</span>
+              <span>{currency.format(result.monthlyPrincipal)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Admin fee spread over {result.termMonths} months</span>
+              <span>{currency.format(result.adminFeeMonthly)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Tax (5%)</span>
+              <span>{currency.format(result.taxAmount)}</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-800 pt-3 text-base font-semibold text-white">
+              <span>Total cost over {result.termMonths} months</span>
+              <span>{currency.format(result.totalWithTax)}</span>
+            </div>
+          </div>
+          {!feeKnown ? (
+            <p className="mt-4 text-sm text-amber-300">Enter the admin fee for this term.</p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="order-1 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
+        <h2 className="text-2xl font-semibold">Adjust your terms</h2>
+        <div className="mt-6 grid gap-4">
+          <InputField label="Purchase price" value={form.price} onChange={handleChange('price')} min="0" step="100" suffix="CAD" />
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-300">Term</span>
+            <select
+              aria-label="Term"
+              value={form.termMonths}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, termMonths: Number(e.target.value), adminFee: getFinanceFee(e.target.value) ?? '' }))
+              }
+              className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
+            >
+              {FINANCE_TERMS.map((months) => {
+                const fee = getFinanceFee(months)
+                return (
+                  <option key={months} value={months}>
+                    {months} months{fee !== null ? ` (${currency.format(fee)} admin fee)` : ''}
+                  </option>
+                )
+              })}
+            </select>
+          </label>
+          <InputField label="Admin fee" value={form.adminFee ?? ''} onChange={handleChange('adminFee')} min="0" step="1" suffix="CAD" />
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-slate-300">Protection plan</span>
+            <select
+              value={form.protectionPlan}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, protectionPlan: e.target.value, protectionCost: e.target.value === 'none' ? 0 : p.protectionCost || 15 }))
+              }
+              className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
+            >
+              <option value="none">No protection</option>
+              <option value="bbppd">BBPPD (financed)</option>
+            </select>
+          </label>
+          {form.protectionPlan !== 'none' ? (
+            <InputField label="Full Protection cost" value={form.protectionCost} onChange={handleChange('protectionCost')} min="0" step="1" suffix="CAD" />
+          ) : null}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+const TABS = [
+  { id: 'msub', label: 'MSUB' },
+  { id: 'finance', label: 'Finance' },
+]
+
+function App() {
+  const [tab, setTab] = useState('msub')
   const [showKttInfo, setShowKttInfo] = useState(false)
 
   return (
@@ -205,209 +504,49 @@ function App() {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-300">
-                Msub lease calculator
+                {tab === 'msub' ? 'Msub lease calculator' : 'Finance calculator'}
               </p>
-              <div className="flex items-center gap-3">
-                <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">
-                  Break down the monthly Msub cost and the add-ons in one place.
-                </h1>
+              <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">
+                {tab === 'msub'
+                  ? 'Break down the monthly Msub cost and the add-ons in one place.'
+                  : 'Break down a regular Fairstone finance plan.'}
+              </h1>
+              <p className="mt-4 text-lg text-slate-300">
+                {tab === 'msub'
+                  ? 'Msub is a 36-month lease: the KTT is removed from the device price, the rest is spread over 36 months, and the admin fee is the only finance charge.'
+                  : 'Regular financing runs 3, 6, 12 or 18 months. There is no KTT; the full price is spread over the term plus the admin fee.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div role="tablist" className="flex rounded-full border border-slate-700 bg-slate-950/60 p-1">
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    onClick={() => setTab(t.id)}
+                    className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
+                      tab === t.id ? 'bg-cyan-400 text-slate-950' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              {tab === 'msub' ? (
                 <button
                   aria-label="KTT info"
                   onClick={() => setShowKttInfo(true)}
-                  className="rounded-full bg-slate-800/40 px-2 py-1 text-sm text-cyan-200"
+                  className="rounded-full bg-slate-800/40 px-3 py-2 text-sm text-cyan-200"
                 >
                   KTT info
                 </button>
-              </div>
-              <p className="mt-4 text-lg text-slate-300">
-                This view follows the Msub model: the KTT is removed from the device price, the remaining amount is spread over the selected term, and the admin fee is the only finance charge. Warranty coverage is shown as a monthly equivalent even when it is paid in full upfront.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-5 py-4 text-cyan-100">
-              <p className="text-sm text-cyan-200">Estimated monthly payment</p>
-              <p className="mt-2 text-3xl font-semibold">{currency.format(lease.monthlyPayment)}</p>
-              <p className="mt-1 text-sm text-cyan-100/80">Includes 5% tax</p>
+              ) : null}
             </div>
           </div>
         </header>
 
-        <main className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-          <section className="order-2 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
-            <h2 className="text-2xl font-semibold">Lease breakdown</h2>
-            <p className="mt-2 text-slate-400">
-              The monthly lease is based on the device price minus the KTT, spread evenly across the selected term. The admin fee is the only extra cost, and the warranty is shown as a monthly equivalent when selected. The displayed monthly payment includes 5% tax.
-            </p>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <MetricCard title="Device price" value={currency.format(Number(form.laptopPrice) || 0)} />
-              <MetricCard title="KTT amount" value={currency.format(lease.kttAmount)} />
-              <MetricCard title="Price after KTT" value={currency.format(lease.financedAmount)} />
-              <MetricCard title="Monthly lease" value={currency.format(lease.monthlyLease)} accent="text-cyan-300" />
-              <MetricCard title="Admin fee monthly" value={currency.format(lease.adminFeeMonthly)} />
-            </div>
-
-            <div className="mt-6 rounded-3xl border border-slate-800 bg-slate-950/80 p-6">
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">
-                  Monthly payment (includes 5% tax)
-                </span>
-                <span className="text-4xl font-semibold text-cyan-300">
-                  {currency.format(lease.monthlyPayment)}
-                </span>
-              </div>
-              <div className="mt-6 space-y-3 text-sm text-slate-300">
-                <div className="flex items-center justify-between">
-                  <span>Lease amount</span>
-                  <span>{currency.format(lease.monthlyLease)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Admin fee spread over {lease.termMonths} months</span>
-                  <span>{currency.format(lease.adminFeeMonthly)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>
-                    {form.protectionPlan === 'bbpplus'
-                      ? 'BBP+ '
-                      : 'Protection plan monthly equivalent'}
-                  </span>
-                  <span>{currency.format(lease.protectionMonthly)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Tax (5%)</span>
-                  <span>{currency.format(lease.taxAmount)}</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-800 pt-3 text-base font-semibold text-white">
-                  <span>
-                    {form.protectionPlan === 'bbpplus'
-                      ? `Total cost over ${lease.termMonths} months (BBP+ first year only)`
-                      : `Total cost over ${lease.termMonths} months`}
-                  </span>
-                  <span>{currency.format(lease.totalWithTax)}</span>
-                </div>
-                {lease.totalWithTax < Number(form.laptopPrice) * 1.05 ? (
-                  <div className="flex items-center justify-between text-sm text-emerald-300">
-                    <span>Savings vs. buying outright</span>
-                    <span>{currency.format(Number(form.laptopPrice) * 1.05 - lease.totalWithTax)}</span>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </section>
-
-          <section className="order-1 rounded-[2rem] border border-slate-800 bg-slate-900/70 p-8 shadow-xl shadow-black/20 backdrop-blur lg:order-none">
-            <h2 className="text-2xl font-semibold">Adjust your terms</h2>
-            <div className="mt-6 grid gap-4">
-              <InputField
-                label="Device price (system price)"
-                value={form.laptopPrice}
-                onChange={handleChange('laptopPrice')}
-                min="0"
-                step="100"
-                suffix="CAD"
-              />
-              <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-300">Device type</span>
-                <select
-                  value={form.deviceType}
-                  onChange={(e) => setForm((p) => ({ ...p, deviceType: e.target.value }))}
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
-                >
-                  <optgroup label="Laptop">
-                    <option value="pc">PC Laptop</option>
-                    <option value="mac">Apple MacBook</option>
-                  </optgroup>
-                  <optgroup label="Desktop">
-                    <option value="desktop-pc">PC Desktop</option>
-                    <option value="desktop-apple">Apple Desktop</option>
-                  </optgroup>
-                  <optgroup label="Tablet">
-                    <option value="tablet-surface">Microsoft Surface</option>
-                    <option value="tablet-samsung">Samsung Galaxy Tab</option>
-                    <option value="tablet-ipad">Apple iPad</option>
-                  </optgroup>
-                  <optgroup label="Mobile">
-                    <option value="mobile-apple">Apple iPhone</option>
-                    <option value="mobile-samsung">Samsung phone</option>
-                    <option value="mobile-google">Google Pixel</option>
-                  </optgroup>
-                  <optgroup label="Smart Watch">
-                    <option value="watch-apple">Apple Watch</option>
-                    <option value="watch-samsung">Samsung watch</option>
-                  </optgroup>
-                  <optgroup label="Gaming Console">
-                    <option value="console-microsoft">Microsoft Xbox</option>
-                    <option value="console-sony">Sony PlayStation</option>
-                    <option value="console-nintendo">Nintendo Switch</option>
-                  </optgroup>
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-300">Term</span>
-                <select
-                  aria-label="Term"
-                  value={form.termMonths}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, termMonths: Number(e.target.value), adminFee: getAdminFee(e.target.value) }))
-                  }
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
-                >
-                  {TERM_OPTIONS.map((months) => (
-                    <option key={months} value={months}>
-                      {months} months ({currency.format(getAdminFee(months))} admin fee)
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {/* KTT percentage removed — KTT is determined from device type and price */}
-              <InputField
-                label="Admin fee"
-                value={form.adminFee}
-                onChange={handleChange('adminFee')}
-                min="0"
-                step="1"
-                suffix="CAD"
-              />
-
-              <label className="flex items-center gap-3 rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={form.isMember}
-                  onChange={(event) => setForm((previous) => ({ ...previous, isMember: event.target.checked }))}
-                  className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-cyan-400"
-                />
-                Member? Waives the admin fee.
-              </label>
-
-              <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-300">Protection plan</span>
-                <select
-                  value={form.protectionPlan}
-                  onChange={handlePlanChange}
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white outline-none"
-                >
-                  <option value="none">No protection</option>
-                  <option value="bbpplus">BBP+</option>
-                  <option value="bbppd">BBPPD</option>
-                </select>
-              </label>
-
-              {form.protectionPlan !== 'none' ? (
-                <InputField
-                  label={form.protectionPlan === 'bbppd' ? 'Full Protection cost' : 'Monthly protection cost'}
-                  value={form.protectionCost}
-                  onChange={handleChange('protectionCost')}
-                  min="0"
-                  step="1"
-                  suffix="CAD"
-                />
-              ) : null}
-            </div>
-
-            <p className="mt-6 text-sm leading-6 text-slate-400">
-              BBP+ and BBPPD are shown as monthly equivalents for clarity. They are still billed as full-term coverage, but this view helps customers understand the monthly impact.
-            </p>
-          </section>
-        </main>
+        {tab === 'msub' ? <MsubCalculator /> : <FinanceCalculator />}
       </div>
       {showKttInfo ? <KttInfo onClose={() => setShowKttInfo(false)} /> : null}
     </div>
